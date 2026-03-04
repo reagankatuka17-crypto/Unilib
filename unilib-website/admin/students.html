@@ -1,0 +1,382 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Students - UniLib Admin</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+        <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-storage-compat.js"></script>
+
+</head>
+<body class="bg-gray-50">
+<div id="pageLoader" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#f9fafb;transition:opacity .2s ease;">
+  <div style="width:44px;height:44px;border:4px solid #dbeafe;border-top-color:#1e3a8a;border-radius:9999px;animation:unilib-spin 0.8s linear infinite;"></div>
+</div>
+<style>
+@keyframes unilib-spin { to { transform: rotate(360deg); } }
+</style>
+    <div class="min-h-screen flex">
+        <!-- Sidebar -->
+        <div class="w-64 bg-white shadow-lg">
+            <div class="flex items-center justify-center h-16 border-b">
+                <h1 class="text-xl font-bold text-blue-900">UniLib Admin</h1>
+            </div>
+            
+            <nav class="mt-6">
+                <a href="dashboard.html" class="flex items-center px-4 py-3 mx-2 text-gray-700 hover:bg-blue-50 hover:text-blue-900 rounded-lg">
+                    <i class="fas fa-home w-6"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="upload.html" class="flex items-center px-4 py-3 mx-2 text-gray-700 hover:bg-blue-50 hover:text-blue-900 rounded-lg">
+                    <i class="fas fa-upload w-6"></i>
+                    <span>Upload</span>
+                </a>
+                <a href="programs.html" class="flex items-center px-4 py-3 mx-2 text-gray-700 hover:bg-blue-50 hover:text-blue-900 rounded-lg">
+                    <i class="fas fa-university w-6"></i>
+                    <span>Programs</span>
+                </a>
+                <a href="courses.html" class="flex items-center px-4 py-3 mx-2 text-gray-700 hover:bg-blue-50 hover:text-blue-900 rounded-lg">
+                    <i class="fas fa-book w-6"></i>
+                    <span>Courses</span>
+                </a>
+                <a href="documents.html" class="flex items-center px-4 py-3 mx-2 text-gray-700 hover:bg-blue-50 hover:text-blue-900 rounded-lg">
+                    <i class="fas fa-file-alt w-6"></i>
+                    <span>Documents</span>
+                </a>
+                <a href="students.html" class="flex items-center px-4 py-3 mx-2 bg-blue-900 text-white rounded-lg">
+                    <i class="fas fa-users w-6"></i>
+                    <span>Students</span>
+                </a>
+            </nav>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="flex-1">
+            <header class="bg-white shadow-sm h-16 flex items-center justify-between px-6">
+                <h2 class="text-lg font-semibold">Manage Students</h2>
+                <button onclick="logout()" class="text-gray-600 hover:text-red-600">
+                    <i class="fas fa-sign-out-alt mr-1"></i>Logout
+                </button>
+            </header>
+            
+            <main class="p-6">
+                <!-- Messages -->
+                <div id="errorMessage" class="bg-red-50 text-red-600 p-3 rounded-lg mb-4 hidden"></div>
+                
+                <!-- Search and Filters -->
+                <div class="mb-6 grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="md:col-span-2">
+                        <input type="text" id="searchInput" placeholder="Search by name, email, or reg number..." 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    
+                    <div>
+                        <select id="programFilter" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">All Programs</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <select id="yearFilter" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">All Years</option>
+                            <option value="1">Year 1</option>
+                            <option value="2">Year 2</option>
+                            <option value="3">Year 3</option>
+                            <option value="4">Year 4</option>
+                            <option value="5">Year 5</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- Students List -->
+                <div class="bg-white rounded-lg shadow-md">
+                    <div class="p-4 border-b">
+                        <h3 class="font-semibold">Registered Students</h3>
+                    </div>
+                    <div id="studentsList" class="divide-y">
+                        <!-- Students will be loaded here -->
+                        <div class="p-4 text-center text-gray-500">
+                            <i class="fas fa-spinner fa-spin mr-2"></i>Loading students...
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Student Details Modal -->
+    <div id="studentModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center">
+        <div class="bg-white rounded-lg p-6 max-w-2xl w-full">
+            <h3 class="text-xl font-bold mb-4">Student Details</h3>
+            
+            <div id="studentDetails" class="space-y-3">
+                <!-- Details will be populated here -->
+            </div>
+            
+            <div class="flex justify-end mt-6">
+                <button onclick="hideStudentModal()" 
+                        class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase Config -->
+    <script src="../js/firebase-config.js"></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/admin.js"></script>
+    
+    <script>
+        const programNameCache = {};
+        let programsLoadedPromise = null;
+        let allStudentsCache = [];
+        let studentsLoaded = false;
+
+        // Check admin auth
+        document.addEventListener('DOMContentLoaded', () => {
+            if (sessionStorage.getItem('userType') !== 'admin') {
+                window.location.href = 'login.html';
+                return;
+            }
+            programsLoadedPromise = loadPrograms();
+            loadStudents();
+            
+            // Add filter listeners
+            document.getElementById('searchInput').addEventListener('input', loadStudents);
+            document.getElementById('programFilter').addEventListener('change', loadStudents);
+            document.getElementById('yearFilter').addEventListener('change', loadStudents);
+        });
+        
+        // Load programs for filter
+        async function loadPrograms() {
+            try {
+                const snapshot = await db.collection('programs').orderBy('programName').get();
+                const filterSelect = document.getElementById('programFilter');
+                
+                snapshot.forEach(doc => {
+                    const program = doc.data();
+                    programNameCache[doc.id] = program.programName || 'Unknown';
+                    const option = document.createElement('option');
+                    option.value = doc.id;
+                    option.textContent = program.programName;
+                    filterSelect.appendChild(option);
+                });
+                
+            } catch (error) {
+                console.error('Error loading programs:', error);
+            }
+        }
+        
+        // Load students with filters
+        async function loadStudents() {
+            try {
+                if (programsLoadedPromise) {
+                    await programsLoadedPromise;
+                }
+
+                const programFilter = document.getElementById('programFilter').value;
+                const yearFilter = document.getElementById('yearFilter').value;
+                const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+                const studentsList = document.getElementById('studentsList');
+
+                if (!studentsLoaded) {
+                    const snapshot = await db.collection('students').where('isActive', '==', true).get();
+                    allStudentsCache = snapshot.docs.map((doc) => ({
+                        id: doc.id,
+                        ...doc.data()
+                    }));
+                    studentsLoaded = true;
+                }
+
+                if (allStudentsCache.length === 0) {
+                    studentsList.innerHTML = '<div class="p-4 text-center text-gray-500">No students found.</div>';
+                    return;
+                }
+                
+                let students = [];
+                for (const student of allStudentsCache) {
+
+                    if (programFilter && student.programId !== programFilter) {
+                        continue;
+                    }
+
+                    if (yearFilter && String(student.yearOfStudy) !== String(yearFilter)) {
+                        continue;
+                    }
+                    
+                    // Apply search filter
+                    if (searchTerm) {
+                        const matches = 
+                            student.fullName.toLowerCase().includes(searchTerm) ||
+                            student.email.toLowerCase().includes(searchTerm) ||
+                            (student.regNumber && student.regNumber.toLowerCase().includes(searchTerm));
+                        
+                        if (!matches) continue;
+                    }
+                    
+                    const programName = programNameCache[student.programId] || 'Unknown';
+                    
+                    students.push({
+                        ...student,
+                        programName
+                    });
+                }
+
+                students.sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''));
+                
+                displayStudents(students);
+                
+            } catch (error) {
+                console.error('Error loading students:', error);
+                showError('Failed to load students');
+            }
+        }
+        
+        function displayStudents(students) {
+            const container = document.getElementById('studentsList');
+            
+            if (students.length === 0) {
+                container.innerHTML = '<div class="p-4 text-center text-gray-500">No students match your filters.</div>';
+                return;
+            }
+            
+            let html = '';
+            students.forEach(student => {
+                const date = student.createdAt?.toDate().toLocaleDateString() || 'Unknown';
+                const verified = student.emailVerified ? 
+                    '<span class="text-green-600 text-xs">Verified</span>' : 
+                    '<span class="text-yellow-600 text-xs">Unverified</span>';
+                
+                html += `
+                    <div class="p-4 hover:bg-gray-50 cursor-pointer" onclick="showStudentDetails('${student.id}')">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h4 class="font-semibold">${student.fullName}</h4>
+                                <p class="text-sm text-gray-600">${student.email} | ${student.regNumber || 'No Reg#'}</p>
+                                <p class="text-xs text-gray-500">
+                                    ${student.programName} | Year ${student.yearOfStudy} | Joined: ${date}
+                                </p>
+                            </div>
+                            <div>
+                                ${verified}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+        
+        // Show student details
+        async function showStudentDetails(studentId) {
+            try {
+                const doc = await db.collection('students').doc(studentId).get();
+                const student = doc.data();
+                
+                if (programsLoadedPromise) {
+                    await programsLoadedPromise;
+                }
+                const programName = programNameCache[student.programId] || 'Unknown';
+                
+                const date = student.createdAt?.toDate().toLocaleString() || 'Unknown';
+                const lastLogin = student.lastLogin?.toDate().toLocaleString() || 'Never';
+                
+                const detailsHtml = `
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <p class="text-sm text-gray-600">Full Name</p>
+                            <p class="font-medium">${student.fullName}</p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-600">Email</p>
+                            <p class="font-medium">${student.email}</p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-600">Registration Number</p>
+                            <p class="font-medium">${student.regNumber || 'Not provided'}</p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-600">Program</p>
+                            <p class="font-medium">${programName}</p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-600">Year of Study</p>
+                            <p class="font-medium">Year ${student.yearOfStudy}</p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-600">Email Verified</p>
+                            <p class="font-medium">${student.emailVerified ? 'Yes' : 'No'}</p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-600">Account Status</p>
+                            <p class="font-medium">${student.isActive ? 'Active' : 'Inactive'}</p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-600">Joined</p>
+                            <p class="font-medium">${date}</p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-600">Last Login</p>
+                            <p class="font-medium">${lastLogin}</p>
+                        </div>
+                    </div>
+                `;
+                
+                document.getElementById('studentDetails').innerHTML = detailsHtml;
+                document.getElementById('studentModal').style.display = 'flex';
+                
+            } catch (error) {
+                console.error('Error loading student details:', error);
+                showError('Failed to load student details');
+            }
+        }
+        
+        function hideStudentModal() {
+            document.getElementById('studentModal').style.display = 'none';
+        }
+        
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('studentModal');
+            if (event.target === modal) hideStudentModal();
+        }
+        
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.classList.remove('hidden');
+            setTimeout(() => errorDiv.classList.add('hidden'), 5000);
+        }
+    </script>
+<script id="page-loader-hide">
+(function () {
+  function hideLoader() {
+    var loader = document.getElementById('pageLoader');
+    if (!loader) return;
+    loader.style.opacity = '0';
+    setTimeout(function () {
+      if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
+    }, 220);
+  }
+
+  window.addEventListener('load', hideLoader);
+  document.addEventListener('DOMContentLoaded', hideLoader);
+})();
+</script>
+</body>
+</html>
+
+
+
+
+
+

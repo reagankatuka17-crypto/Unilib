@@ -1,0 +1,319 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - UniLib</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+        <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-storage-compat.js"></script>
+
+</head>
+<body class="bg-gray-50">
+<div id="pageLoader" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#f9fafb;transition:opacity .2s ease;">
+  <div style="width:44px;height:44px;border:4px solid #dbeafe;border-top-color:#1e3a8a;border-radius:9999px;animation:unilib-spin 0.8s linear infinite;"></div>
+</div>
+<style>
+@keyframes unilib-spin { to { transform: rotate(360deg); } }
+</style>
+    <!-- Navigation -->
+    <nav class="bg-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <h1 class="text-2xl font-bold text-blue-900">UniLib</h1>
+                </div>
+                <div class="hidden md:flex items-center space-x-4">
+                    <span class="text-gray-700" data-user-name></span>
+                    <button onclick="logout()" class="text-gray-600 hover:text-red-600">
+                        <i class="fas fa-sign-out-alt mr-1"></i>Logout
+                    </button>
+                </div>
+                <button id="studentMenuToggle" class="md:hidden text-gray-700 hover:text-blue-900" aria-label="Open menu">
+                    <i class="fas fa-bars"></i>
+                </button>
+            </div>
+            <div id="studentMobileMenu" class="md:hidden hidden pb-4">
+                <div class="border-t pt-3 flex flex-col gap-2">
+                    <span class="text-gray-700" data-user-name></span>
+                    <button onclick="logout()" class="text-left text-gray-600 hover:text-red-600">
+                        <i class="fas fa-sign-out-alt mr-1"></i>Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Welcome Section -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+            <h2 class="text-2xl font-bold text-gray-900 mb-2" id="welcomeMessage"></h2>
+            <p class="text-gray-600" id="programInfo"></p>
+        </div>
+
+        <!-- Error Message -->
+        <div id="errorMessage" class="bg-red-50 text-red-600 p-3 rounded-lg mb-4 hidden"></div>
+
+        <!-- Loading -->
+        <div id="loading" class="text-center py-8">
+            <i class="fas fa-spinner fa-spin text-3xl text-blue-900"></i>
+            <p class="mt-2 text-gray-600">Loading your courses...</p>
+        </div>
+
+        <!-- Courses Container -->
+        <div id="coursesContainer" class="hidden"></div>
+    </div>
+
+    <!-- Firebase Config -->
+    <script src="js/firebase-config.js"></script>
+    <script src="js/auth.js"></script>
+    
+    <script>
+        // Check authentication
+        document.addEventListener('DOMContentLoaded', async () => {
+            const userType = sessionStorage.getItem('userType');
+            
+            if (userType !== 'student') {
+                window.location.href = 'login.html';
+                return;
+            }
+            
+            // Display user info
+            const userName = sessionStorage.getItem('userName') || '';
+            document.querySelectorAll('[data-user-name]').forEach((el) => {
+                el.textContent = userName;
+            });
+            document.getElementById('welcomeMessage').textContent = 
+                `Welcome back, ${userName}!`;
+
+            const menuToggle = document.getElementById('studentMenuToggle');
+            const mobileMenu = document.getElementById('studentMobileMenu');
+            menuToggle.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+            });
+            
+            // Load program info and courses in parallel for faster first paint.
+            await Promise.all([loadProgramInfo(), loadStudentCourses()]);
+        });
+        
+        async function loadProgramInfo() {
+            const programId = sessionStorage.getItem('studentProgram');
+            
+            try {
+                const cachedProgramName = sessionStorage.getItem('studentProgramName');
+                const cachedYear = sessionStorage.getItem('studentYear');
+                if (cachedProgramName && cachedYear) {
+                    document.getElementById('programInfo').textContent =
+                        `${cachedProgramName} · Year ${cachedYear}`;
+                    return;
+                }
+
+                const doc = await db.collection('programs').doc(programId).get();
+                if (doc.exists) {
+                    sessionStorage.setItem('studentProgramName', doc.data().programName || '');
+                    document.getElementById('programInfo').textContent = 
+                        `${doc.data().programName} · Year ${sessionStorage.getItem('studentYear')}`;
+                }
+            } catch (error) {
+                console.error('Error loading program:', error);
+            }
+        }
+        
+        async function loadStudentCourses() {
+            const programId = sessionStorage.getItem('studentProgram');
+            const year = parseInt(sessionStorage.getItem('studentYear'));
+            
+            try {
+                const snapshot = await db.collection('courses')
+                    .where('programId', '==', programId)
+                    .get();
+                
+                document.getElementById('loading').classList.add('hidden');
+                
+                if (snapshot.empty) {
+                    document.getElementById('coursesContainer').innerHTML = 
+                        '<p class="text-gray-500 text-center py-8">No courses found for your program.</p>';
+                    document.getElementById('coursesContainer').classList.remove('hidden');
+                    return;
+                }
+                
+                const courses = [];
+                snapshot.forEach(doc => {
+                    const course = doc.data();
+                    if (String(course.yearLevel) !== String(year)) {
+                        return;
+                    }
+                    courses.push({
+                        id: doc.id,
+                        ...course
+                    });
+                });
+                courses.sort((a, b) => (a.courseCode || '').localeCompare(b.courseCode || ''));
+                
+                displayCourses(courses);
+                
+            } catch (error) {
+                console.error('Error loading courses:', error);
+                showError('Failed to load your courses');
+            }
+        }
+        
+        async function displayCourses(courses) {
+            const semester1 = courses.filter(c => c.semester === 1);
+            const semester2 = courses.filter(c => c.semester === 2);
+            const ungrouped = courses.filter(c => c.semester !== 1 && c.semester !== 2);
+            
+            let html = '';
+            
+            if (semester1.length > 0) {
+                html += '<h3 class="text-lg font-semibold mb-4">Semester 1</h3>';
+                html += '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">';
+                
+                for (const course of semester1) {
+                    html += createCourseCard(course);
+                }
+                
+                html += '</div>';
+            }
+            
+            if (semester2.length > 0) {
+                html += '<h3 class="text-lg font-semibold mb-4">Semester 2</h3>';
+                html += '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">';
+                
+                for (const course of semester2) {
+                    html += createCourseCard(course);
+                }
+                
+                html += '</div>';
+            }
+
+            if (ungrouped.length > 0) {
+                html += '<h3 class="text-lg font-semibold mb-4">Courses</h3>';
+                html += '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">';
+                for (const course of ungrouped) {
+                    html += createCourseCard(course);
+                }
+                html += '</div>';
+            }
+            
+            document.getElementById('coursesContainer').innerHTML = html;
+            document.getElementById('coursesContainer').classList.remove('hidden');
+        }
+        
+        function createCourseCard(course) {
+            const params = new URLSearchParams({
+                id: course.id || '',
+                code: course.courseCode || '',
+                name: course.courseName || '',
+                year: String(course.yearLevel || sessionStorage.getItem('studentYear') || ''),
+                semester: String(course.semester || ''),
+                lecturer: course.lecturer || '',
+                program: sessionStorage.getItem('studentProgramName') || ''
+            });
+            const banner = generateCourseBanner(course);
+
+            return `
+                <div class="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition">
+                    <img src="${banner}" alt="${course.courseName || course.courseCode} cover"
+                         class="w-full h-28 object-cover rounded-lg mb-4 border border-gray-100" loading="lazy">
+                    <div class="flex justify-between items-start mb-4">
+                        <h4 class="font-bold text-lg">${course.courseCode}</h4>
+                        <span class="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">${course.credits || '-'} credits</span>
+                    </div>
+                    <p class="text-gray-700 mb-4">${course.courseName}</p>
+                    ${course.lecturer ? `<p class="text-sm text-gray-500 mb-4">Lecturer: ${course.lecturer}</p>` : ''}
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm text-gray-500">Open course materials</span>
+                        <a href="course.html?${params.toString()}" class="bg-blue-900 text-white px-4 py-2 rounded hover:bg-blue-800 transition text-sm">
+                            View Materials
+                        </a>
+                    </div>
+                </div>
+            `;
+        }
+
+        function generateCourseBanner(course) {
+            const code = (course.courseCode || 'COURSE').toUpperCase();
+            const name = (course.courseName || 'Course').toLowerCase();
+            const theme = pickCourseTheme(name);
+            const safeTitle = escapeForSvg((course.courseName || code).slice(0, 32));
+            const safeCode = escapeForSvg(code.slice(0, 10));
+
+            const svg = `
+                <svg xmlns='http://www.w3.org/2000/svg' width='800' height='260' viewBox='0 0 800 260'>
+                    <defs>
+                        <linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>
+                            <stop offset='0%' stop-color='${theme.from}'/>
+                            <stop offset='100%' stop-color='${theme.to}'/>
+                        </linearGradient>
+                    </defs>
+                    <rect width='800' height='260' fill='url(#g)'/>
+                    <circle cx='705' cy='-25' r='160' fill='rgba(255,255,255,0.14)'/>
+                    <circle cx='95' cy='290' r='140' fill='rgba(255,255,255,0.1)'/>
+                    <text x='44' y='132' fill='white' font-size='46' font-family='Arial, sans-serif' font-weight='700'>${safeCode}</text>
+                    <text x='44' y='178' fill='rgba(255,255,255,0.92)' font-size='28' font-family='Arial, sans-serif'>${safeTitle}</text>
+                </svg>
+            `;
+            return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+        }
+
+        function pickCourseTheme(name) {
+            const themes = [
+                { from: '#0f766e', to: '#14b8a6' },
+                { from: '#1d4ed8', to: '#3b82f6' },
+                { from: '#7c2d12', to: '#f97316' },
+                { from: '#4c1d95', to: '#8b5cf6' },
+                { from: '#1f2937', to: '#4b5563' }
+            ];
+
+            if (name.includes('math') || name.includes('calculus') || name.includes('algebra')) return themes[0];
+            if (name.includes('computer') || name.includes('software') || name.includes('program')) return themes[1];
+            if (name.includes('electrical') || name.includes('electronics') || name.includes('physics')) return themes[2];
+            if (name.includes('business') || name.includes('economics') || name.includes('account')) return themes[3];
+            return themes[4];
+        }
+
+        function escapeForSvg(value) {
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.classList.remove('hidden');
+            setTimeout(() => errorDiv.classList.add('hidden'), 5000);
+        }
+    </script>
+<script id="page-loader-hide">
+(function () {
+  function hideLoader() {
+    var loader = document.getElementById('pageLoader');
+    if (!loader) return;
+    loader.style.opacity = '0';
+    setTimeout(function () {
+      if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
+    }, 220);
+  }
+
+  window.addEventListener('load', hideLoader);
+  document.addEventListener('DOMContentLoaded', hideLoader);
+})();
+</script>
+</body>
+</html>
+
+
+
+

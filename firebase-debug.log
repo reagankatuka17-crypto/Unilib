@@ -1,0 +1,51 @@
+[debug] [2026-03-04T17:29:30.997Z] ----------------------------------------------------------------------
+[debug] [2026-03-04T17:29:31.001Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\K2K\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js deploy
+[debug] [2026-03-04T17:29:31.001Z] CLI Version:   15.8.0
+[debug] [2026-03-04T17:29:31.001Z] Platform:      win32
+[debug] [2026-03-04T17:29:31.002Z] Node Version:  v22.20.0
+[debug] [2026-03-04T17:29:31.002Z] Time:          Wed Mar 04 2026 19:29:31 GMT+0200 (Central Africa Time)
+[debug] [2026-03-04T17:29:31.002Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-03-04T17:29:40.526Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-03-04T17:29:40.526Z] > authorizing via signed-in user (reagankatuka17@gmail.com)
+[debug] [2026-03-04T17:29:40.526Z] [iam] checking project unilib-new for permissions ["firebase.projects.get","firebasehosting.sites.update"]
+[debug] [2026-03-04T17:29:40.528Z] Checked if tokens are valid: false, expires at: 1772646268384
+[debug] [2026-03-04T17:29:40.528Z] Checked if tokens are valid: false, expires at: 1772646268384
+[debug] [2026-03-04T17:29:40.528Z] > refreshing access token with scopes: []
+[debug] [2026-03-04T17:29:40.530Z] >>> [apiv2][query] POST https://www.googleapis.com/oauth2/v3/token [none]
+[debug] [2026-03-04T17:29:40.530Z] >>> [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-03-04T17:29:44.886Z] <<< [apiv2][status] POST https://www.googleapis.com/oauth2/v3/token 200
+[debug] [2026-03-04T17:29:44.887Z] <<< [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-03-04T17:29:44.947Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/unilib-new:testIamPermissions [none]
+[debug] [2026-03-04T17:29:44.947Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/unilib-new:testIamPermissions  x-goog-user-project=unilib-new
+[debug] [2026-03-04T17:29:44.947Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/unilib-new:testIamPermissions {"permissions":["firebase.projects.get","firebasehosting.sites.update"]}
+[debug] [2026-03-04T17:29:49.412Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/unilib-new:testIamPermissions 200
+[debug] [2026-03-04T17:29:49.413Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/unilib-new:testIamPermissions {"permissions":["firebase.projects.get","firebasehosting.sites.update"]}
+[debug] [2026-03-04T17:29:49.413Z] Checked if tokens are valid: true, expires at: 1772648983887
+[debug] [2026-03-04T17:29:49.413Z] Checked if tokens are valid: true, expires at: 1772648983887
+[debug] [2026-03-04T17:29:49.414Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/unilib-new [none]
+[debug] [2026-03-04T17:29:53.695Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/unilib-new 200
+[debug] [2026-03-04T17:29:53.695Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects/unilib-new {"projectId":"unilib-new","projectNumber":"56467567386","displayName":"unilib-new","name":"projects/unilib-new","resources":{"hostingSite":"unilib-new"},"state":"ACTIVE","etag":"1_92ca6537-28dd-4ef2-af98-9f5929ccf6ea"}
+[info] 
+[info] === Deploying to 'unilib-new'...
+[info] 
+[info] i  deploying hosting 
+[debug] [2026-03-04T17:29:53.702Z] Checked if tokens are valid: true, expires at: 1772648983887
+[debug] [2026-03-04T17:29:53.702Z] Checked if tokens are valid: true, expires at: 1772648983887
+[debug] [2026-03-04T17:29:53.702Z] >>> [apiv2][query] POST https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/unilib-new/versions [none]
+[debug] [2026-03-04T17:29:53.702Z] >>> [apiv2][body] POST https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/unilib-new/versions {"status":"CREATED","labels":{"deployment-tool":"cli-firebase"}}
+[debug] [2026-03-04T17:30:00.009Z] <<< [apiv2][status] POST https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/unilib-new/versions 200
+[debug] [2026-03-04T17:30:00.010Z] <<< [apiv2][body] POST https://firebasehosting.googleapis.com/v1beta1/projects/-/sites/unilib-new/versions {"name":"projects/56467567386/sites/unilib-new/versions/a1f28112f7b21b90","status":"CREATED","config":{},"labels":{"deployment-tool":"cli-firebase"}}
+[info] i  hosting[unilib-new]: beginning deploy... 
+[info] i  hosting[unilib-new]: found 264455 files in . 
+[debug] [2026-03-04T17:35:25.530Z] [hosting] uploading with 200 concurrency
+[debug] [2026-03-04T17:35:25.531Z] [hosting] hash cache [] not populated
+[debug] [2026-03-04T17:35:26.367Z] Error: EBUSY: resource busy or locked, open 'C:\Users\K2K\ntuser.dat.LOG1'
+[error] 
+[error] Error: An unexpected error has occurred.
+[debug] [2026-03-04T17:35:26.377Z] Error: EBUSY: resource busy or locked, open 'C:\Users\K2K\ntuser.dat.LOG2'
+[error] 
+[error] Error: An unexpected error has occurred.
+[debug] [2026-03-04T17:35:26.379Z] Error: EBUSY: resource busy or locked, open 'C:\Users\K2K\NTUSER.DAT'
+[error] 
+[error] Error: An unexpected error has occurred.

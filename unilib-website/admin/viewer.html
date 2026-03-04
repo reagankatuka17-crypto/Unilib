@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redirecting - UniLib</title>
+</head>
+<body>
+    <script>
+        (function redirectToSharedViewer() {
+            const query = window.location.search || '';
+            window.location.replace(`../viewer.html${query}`);
+        })();
+    </script>
+</body>
+</html>

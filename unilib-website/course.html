@@ -1,0 +1,493 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Course Materials - UniLib</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-storage-compat.js"></script>
+</head>
+<body class="bg-gray-50">
+<div id="pageLoader" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#f9fafb;transition:opacity .2s ease;">
+  <div style="width:44px;height:44px;border:4px solid #dbeafe;border-top-color:#1e3a8a;border-radius:9999px;animation:unilib-spin 0.8s linear infinite;"></div>
+</div>
+<style>
+@keyframes unilib-spin { to { transform: rotate(360deg); } }
+</style>
+    <!-- Navigation -->
+    <nav class="bg-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <a href="dashboard.html" class="text-2xl font-bold text-blue-900">UniLib</a>
+                </div>
+                <div class="hidden md:flex items-center space-x-4">
+                    <span class="text-gray-700" data-user-name></span>
+                    <button onclick="logout()" class="text-gray-600 hover:text-red-600">
+                        <i class="fas fa-sign-out-alt mr-1"></i>Logout
+                    </button>
+                </div>
+                <button id="studentMenuToggle" class="md:hidden text-gray-700 hover:text-blue-900" aria-label="Open menu">
+                    <i class="fas fa-bars"></i>
+                </button>
+            </div>
+            <div id="studentMobileMenu" class="md:hidden hidden pb-4">
+                <div class="border-t pt-3 flex flex-col gap-2">
+                    <span class="text-gray-700" data-user-name></span>
+                    <button onclick="logout()" class="text-left text-gray-600 hover:text-red-600">
+                        <i class="fas fa-sign-out-alt mr-1"></i>Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Back Button -->
+        <div class="mb-4">
+            <a href="dashboard.html" class="text-blue-600 hover:text-blue-800">
+                <i class="fas fa-arrow-left mr-2"></i>Back to Dashboard
+            </a>
+        </div>
+
+        <!-- Course Header -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-8" id="courseHeader">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900" id="courseTitle">Loading...</h1>
+                    <p class="text-gray-600 mt-1" id="courseInfo"></p>
+                </div>
+                <div class="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm" id="documentCount">
+                    Loading...
+                </div>
+            </div>
+        </div>
+
+        <!-- Messages -->
+        <div id="errorMessage" class="bg-red-50 text-red-600 p-3 rounded-lg mb-4 hidden"></div>
+        
+        <!-- Loading -->
+        <div id="loading" class="text-center py-8">
+            <i class="fas fa-spinner fa-spin text-3xl text-blue-900"></i>
+            <p class="mt-2 text-gray-600">Loading course materials...</p>
+        </div>
+
+        <!-- Materials -->
+        <div id="documentsContainer" class="hidden">
+            <!-- Folders View -->
+            <div id="foldersView" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <button onclick="openFolder('lecture')"
+                        class="bg-white rounded-lg shadow-md p-6 text-left hover:shadow-lg transition border border-gray-100">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <i class="fas fa-folder-open text-3xl text-blue-700 mr-3"></i>
+                            <div>
+                                <h2 class="text-lg font-semibold text-gray-900">Lecture Notes</h2>
+                                <p class="text-sm text-gray-500">Open all lecture note files</p>
+                            </div>
+                        </div>
+                        <span id="lectureFolderCount" class="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full">0</span>
+                    </div>
+                </button>
+
+                <button onclick="openFolder('past_paper')"
+                        class="bg-white rounded-lg shadow-md p-6 text-left hover:shadow-lg transition border border-gray-100">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <i class="fas fa-folder-open text-3xl text-amber-700 mr-3"></i>
+                            <div>
+                                <h2 class="text-lg font-semibold text-gray-900">Past Papers</h2>
+                                <p class="text-sm text-gray-500">Open all past paper files</p>
+                            </div>
+                        </div>
+                        <span id="pastPaperFolderCount" class="bg-amber-100 text-amber-800 text-xs px-2 py-1 rounded-full">0</span>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Folder Contents View -->
+            <div id="folderContentsView" class="hidden">
+                <div class="mb-4 flex items-center justify-between">
+                    <button onclick="backToFolders()"
+                            class="text-blue-700 hover:text-blue-900 text-sm font-medium">
+                        <i class="fas fa-arrow-left mr-2"></i>Back to folders
+                    </button>
+                    <h2 id="folderContentsTitle" class="text-lg font-semibold text-gray-900"></h2>
+                </div>
+                <div class="bg-white rounded-lg shadow-md divide-y" id="folderContentsList"></div>
+                <div id="folderContentsEmpty" class="bg-white rounded-lg shadow-md p-8 text-center hidden mt-4">
+                    <i class="fas fa-folder-open text-4xl text-gray-400 mb-3"></i>
+                    <p class="text-gray-600">No documents in this folder yet.</p>
+                </div>
+            </div>
+
+            <!-- No Documents Message -->
+            <div id="noDocuments" class="bg-white rounded-lg shadow-md p-8 text-center hidden">
+                <i class="fas fa-file-alt text-4xl text-gray-400 mb-3"></i>
+                <p class="text-gray-600">No documents available for this course yet.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase Config -->
+    <script src="js/firebase-config.js"></script>
+    <script src="js/auth.js"></script>
+    
+    <script>
+        // Get course ID from URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const courseId = urlParams.get('id');
+        const prefetchedCourse = {
+            code: urlParams.get('code') || '',
+            name: urlParams.get('name') || '',
+            year: urlParams.get('year') || '',
+            semester: urlParams.get('semester') || '',
+            lecturer: urlParams.get('lecturer') || '',
+            program: urlParams.get('program') || ''
+        };
+        const documentMetaCache = {};
+        let courseDocuments = [];
+
+        // Check authentication
+        document.addEventListener('DOMContentLoaded', () => {
+            const userType = sessionStorage.getItem('userType');
+            
+            if (userType !== 'student') {
+                window.location.href = 'login.html';
+                return;
+            }
+            
+            const userName = sessionStorage.getItem('userName') || '';
+            document.querySelectorAll('[data-user-name]').forEach((el) => {
+                el.textContent = userName;
+            });
+
+            const menuToggle = document.getElementById('studentMenuToggle');
+            const mobileMenu = document.getElementById('studentMobileMenu');
+            menuToggle.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+            });
+            
+            if (!courseId) {
+                showError('No course specified');
+                window.location.href = 'dashboard.html';
+                return;
+            }
+            
+            if (renderPrefetchedHeader()) {
+                loadCourseDocuments();
+                refreshCourseHeaderInBackground();
+            } else {
+                loadCourseDetails();
+            }
+        });
+
+        function renderPrefetchedHeader() {
+            if (!prefetchedCourse.code && !prefetchedCourse.name) {
+                return false;
+            }
+
+            const headerTitle = [prefetchedCourse.code, prefetchedCourse.name].filter(Boolean).join(' - ');
+            const infoParts = [];
+            infoParts.push(prefetchedCourse.program || 'Program');
+            if (prefetchedCourse.year) infoParts.push(`Year ${prefetchedCourse.year}`);
+            if (prefetchedCourse.semester) infoParts.push(`Semester ${prefetchedCourse.semester}`);
+            if (prefetchedCourse.lecturer) infoParts.push(`Lecturer: ${prefetchedCourse.lecturer}`);
+
+            document.getElementById('courseTitle').textContent = headerTitle || 'Course Materials';
+            document.getElementById('courseInfo').textContent = infoParts.join(' • ');
+            return true;
+        }
+
+        async function refreshCourseHeaderInBackground() {
+            try {
+                const courseDoc = await db.collection('courses').doc(courseId).get();
+                if (!courseDoc.exists) return;
+
+                const course = courseDoc.data();
+                const programDoc = await db.collection('programs').doc(course.programId).get().catch(() => null);
+                const programName = programDoc && programDoc.exists ? programDoc.data().programName : (prefetchedCourse.program || 'Unknown Program');
+
+                document.getElementById('courseTitle').textContent = `${course.courseCode} - ${course.courseName}`;
+                document.getElementById('courseInfo').textContent =
+                    `${programName} • Year ${course.yearLevel}${course.semester ? ` • Semester ${course.semester}` : ''}${course.lecturer ? ` • Lecturer: ${course.lecturer}` : ''}`;
+            } catch (error) {
+                console.warn('Background course header refresh failed:', error);
+            }
+        }
+
+        // Load course details and documents
+        async function loadCourseDetails() {
+            try {
+                // Load course info
+                const courseDoc = await db.collection('courses').doc(courseId).get();
+                
+                if (!courseDoc.exists) {
+                    showError('Course not found');
+                    window.location.href = 'dashboard.html';
+                    return;
+                }
+
+                const course = courseDoc.data();
+
+                // Display course header immediately.
+                document.getElementById('courseTitle').textContent = `${course.courseCode} - ${course.courseName}`;
+                document.getElementById('courseInfo').textContent =
+                    `Loading program... • Year ${course.yearLevel}${course.semester ? ` • Semester ${course.semester}` : ''}${course.lecturer ? ` • Lecturer: ${course.lecturer}` : ''}`;
+
+                // Load program details and documents in parallel.
+                const programPromise = db.collection('programs').doc(course.programId).get().catch(() => null);
+                const docsPromise = loadCourseDocuments();
+
+                const programDoc = await programPromise;
+                const programName = programDoc && programDoc.exists ? programDoc.data().programName : 'Unknown Program';
+                document.getElementById('courseInfo').textContent =
+                    `${programName} • Year ${course.yearLevel}${course.semester ? ` • Semester ${course.semester}` : ''}${course.lecturer ? ` • Lecturer: ${course.lecturer}` : ''}`;
+
+                await docsPromise;
+                
+            } catch (error) {
+                console.error('Error loading course:', error);
+                showError('Failed to load course details');
+            }
+        }
+
+        // Load documents for this course
+        async function loadCourseDocuments() {
+            try {
+                const cacheKey = `courseDocs:${courseId}`;
+                try {
+                    const cachedRaw = sessionStorage.getItem(cacheKey);
+                    if (cachedRaw) {
+                        const cached = JSON.parse(cachedRaw);
+                        if (cached && Array.isArray(cached.documents) && cached.documents.length > 0) {
+                            document.getElementById('loading').classList.add('hidden');
+                            document.getElementById('documentsContainer').classList.remove('hidden');
+                            document.getElementById('documentCount').textContent =
+                                `${cached.documents.length} document${cached.documents.length !== 1 ? 's' : ''}`;
+                            cacheDocumentMetadata(cached.documents);
+                            renderFolders(cached.documents);
+                        }
+                    }
+                } catch (cacheError) {
+                    console.warn('Course cache parse failed:', cacheError);
+                }
+
+                const snapshot = await db.collection('documents')
+                    .where('courseId', '==', courseId)
+                    .where('isActive', '==', true)
+                    .get();
+
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('documentsContainer').classList.remove('hidden');
+
+                if (snapshot.empty) {
+                    document.getElementById('noDocuments').classList.remove('hidden');
+                    document.getElementById('documentCount').textContent = '0 documents';
+                    return;
+                }
+
+                // Update document count
+                document.getElementById('documentCount').textContent = `${snapshot.size} document${snapshot.size !== 1 ? 's' : ''}`;
+
+                // Group documents by type
+                const documents = [];
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    const item = {
+                        id: doc.id,
+                        title: data.title || 'Untitled',
+                        description: data.description || '',
+                        fileSize: data.fileSize || 0,
+                        fileType: data.fileType || '',
+                        documentType: data.documentType || 'other',
+                        createdAt: data.createdAt || null,
+                        viewCount: data.viewCount || 0,
+                        fileURL: data.fileURL || ''
+                    };
+                    documents.push(item);
+                });
+                documents.sort((a, b) => {
+                    const aTime = a.createdAt?.toMillis?.() || 0;
+                    const bTime = b.createdAt?.toMillis?.() || 0;
+                    return bTime - aTime;
+                });
+
+                cacheDocumentMetadata(documents);
+                renderFolders(documents);
+
+                // Keep a lightweight cache for faster repeated course opens.
+                try {
+                    sessionStorage.setItem(cacheKey, JSON.stringify({
+                        updatedAt: Date.now(),
+                        documents
+                    }));
+                } catch (cacheError) {
+                    console.warn('Course cache save failed:', cacheError);
+                }
+
+            } catch (error) {
+                console.error('Error loading documents:', error);
+                const hasRendered = !document.getElementById('documentsContainer').classList.contains('hidden');
+                if (!hasRendered) {
+                    document.getElementById('loading').classList.add('hidden');
+                    document.getElementById('documentsContainer').classList.remove('hidden');
+                    document.getElementById('documentCount').textContent = '0 documents';
+                    showError('Failed to load documents');
+                }
+            }
+        }
+
+        function cacheDocumentMetadata(documents) {
+            documents.forEach((item) => {
+                documentMetaCache[item.id] = {
+                    title: item.title || 'Document Viewer',
+                    fileType: item.fileType || '',
+                    source: item.fileURL || ''
+                };
+            });
+        }
+
+        function renderFolders(documents) {
+            courseDocuments = Array.isArray(documents) ? documents : [];
+
+            const lectureDocs = courseDocuments.filter(d => d.documentType === 'lecture');
+            const pastPaperDocs = courseDocuments.filter(d => d.documentType === 'past_paper');
+            const hasAnyFolderDocs = lectureDocs.length > 0 || pastPaperDocs.length > 0;
+
+            document.getElementById('lectureFolderCount').textContent = String(lectureDocs.length);
+            document.getElementById('pastPaperFolderCount').textContent = String(pastPaperDocs.length);
+            document.getElementById('foldersView').classList.toggle('hidden', !hasAnyFolderDocs);
+            document.getElementById('folderContentsView').classList.add('hidden');
+            document.getElementById('folderContentsList').innerHTML = '';
+            document.getElementById('folderContentsEmpty').classList.add('hidden');
+            document.getElementById('noDocuments').classList.toggle('hidden', hasAnyFolderDocs);
+        }
+
+        function openFolder(folderType) {
+            const docs = courseDocuments.filter(d => d.documentType === folderType);
+            const list = document.getElementById('folderContentsList');
+            const empty = document.getElementById('folderContentsEmpty');
+            const title = document.getElementById('folderContentsTitle');
+            const label = folderType === 'lecture' ? 'Lecture Notes' : 'Past Papers';
+
+            title.textContent = label;
+            document.getElementById('foldersView').classList.add('hidden');
+            document.getElementById('folderContentsView').classList.remove('hidden');
+            list.innerHTML = '';
+
+            if (docs.length === 0) {
+                empty.classList.remove('hidden');
+                return;
+            }
+
+            empty.classList.add('hidden');
+            docs.forEach((doc) => {
+                const date = doc.createdAt?.toDate?.().toLocaleDateString() || 'Unknown date';
+                const icon = getFileIcon(doc.fileType);
+                list.innerHTML += `
+                    <div class="p-4 hover:bg-gray-50 transition">
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center flex-1">
+                                <span class="text-2xl mr-3">${icon}</span>
+                                <div>
+                                    <h3 class="font-medium text-gray-900">${doc.title}</h3>
+                                    <p class="text-sm text-gray-500">
+                                        Added: ${date} • ${formatFileSize(doc.fileSize)} • ${doc.viewCount || 0} views
+                                    </p>
+                                    ${doc.description ? `<p class="text-xs text-gray-400 mt-1">${doc.description}</p>` : ''}
+                                </div>
+                            </div>
+                            <button onclick="viewDocument('${doc.id}')"
+                                    class="bg-blue-900 text-white px-4 py-2 rounded-lg hover:bg-blue-800 transition text-sm ml-4">
+                                <i class="fas fa-eye mr-2"></i>View
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function backToFolders() {
+            document.getElementById('folderContentsView').classList.add('hidden');
+            document.getElementById('foldersView').classList.remove('hidden');
+        }
+
+        // View document and increment view count
+        function viewDocument(docId) {
+            const cached = documentMetaCache[docId];
+            const qs = new URLSearchParams({ id: docId });
+            if (cached && cached.source) {
+                qs.set('src', cached.source);
+                qs.set('title', cached.title || 'Document Viewer');
+                qs.set('fileType', cached.fileType || '');
+            }
+
+            // Open immediately for faster navigation.
+            window.open(`viewer.html?${qs.toString()}`, '_blank');
+
+            // Fire-and-forget analytics update.
+            db.collection('documents').doc(docId).update({
+                viewCount: firebase.firestore.FieldValue.increment(1)
+            }).catch((error) => {
+                console.error('Error updating view count:', error);
+            });
+        }
+
+        // Helper functions
+        function getFileIcon(fileType) {
+            const icons = {
+                'pdf': '[PDF]',
+                'docx': '[DOC]',
+                'doc': '[DOC]',
+                'pptx': '[PPT]',
+                'ppt': '[PPT]'
+            };
+            return icons[fileType] || '[FILE]';
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes >= 1073741824) {
+                return (bytes / 1073741824).toFixed(2) + ' GB';
+            } else if (bytes >= 1048576) {
+                return (bytes / 1048576).toFixed(2) + ' MB';
+            } else if (bytes >= 1024) {
+                return (bytes / 1024).toFixed(2) + ' KB';
+            }
+            return bytes + ' bytes';
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.classList.remove('hidden');
+            setTimeout(() => errorDiv.classList.add('hidden'), 5000);
+        }
+    </script>
+<script id="page-loader-hide">
+(function () {
+  function hideLoader() {
+    var loader = document.getElementById('pageLoader');
+    if (!loader) return;
+    loader.style.opacity = '0';
+    setTimeout(function () {
+      if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
+    }, 220);
+  }
+
+  window.addEventListener('load', hideLoader);
+  document.addEventListener('DOMContentLoaded', hideLoader);
+})();
+</script>
+</body>
+</html>
+
+

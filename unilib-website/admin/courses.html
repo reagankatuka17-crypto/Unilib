@@ -1,0 +1,464 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Courses - UniLib Admin</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-storage-compat.js"></script>
+</head>
+<body class="bg-gray-50">
+<div id="pageLoader" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#f9fafb;transition:opacity .2s ease;">
+  <div style="width:44px;height:44px;border:4px solid #dbeafe;border-top-color:#1e3a8a;border-radius:9999px;animation:unilib-spin 0.8s linear infinite;"></div>
+</div>
+<style>
+@keyframes unilib-spin { to { transform: rotate(360deg); } }
+</style>
+    <div class="min-h-screen flex">
+        <!-- Sidebar -->
+        <div class="w-64 bg-white shadow-lg">
+            <div class="flex items-center justify-center h-16 border-b">
+                <h1 class="text-xl font-bold text-blue-900">UniLib Admin</h1>
+            </div>
+            
+            <nav class="mt-6">
+                <a href="dashboard.html" class="flex items-center px-4 py-3 mx-2 text-gray-700 hover:bg-blue-50 hover:text-blue-900 rounded-lg">
+                    <i class="fas fa-home w-6"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="upload.html" class="flex items-center px-4 py-3 mx-2 text-gray-700 hover:bg-blue-50 hover:text-blue-900 rounded-lg">
+                    <i class="fas fa-upload w-6"></i>
+                    <span>Upload</span>
+                </a>
+                <a href="programs.html" class="flex items-center px-4 py-3 mx-2 text-gray-700 hover:bg-blue-50 hover:text-blue-900 rounded-lg">
+                    <i class="fas fa-university w-6"></i>
+                    <span>Programs</span>
+                </a>
+                <a href="courses.html" class="flex items-center px-4 py-3 mx-2 bg-blue-900 text-white rounded-lg">
+                    <i class="fas fa-book w-6"></i>
+                    <span>Courses</span>
+                </a>
+                <a href="documents.html" class="flex items-center px-4 py-3 mx-2 text-gray-700 hover:bg-blue-50 hover:text-blue-900 rounded-lg">
+                    <i class="fas fa-file-alt w-6"></i>
+                    <span>Documents</span>
+                </a>
+                <a href="students.html" class="flex items-center px-4 py-3 mx-2 text-gray-700 hover:bg-blue-50 hover:text-blue-900 rounded-lg">
+                    <i class="fas fa-users w-6"></i>
+                    <span>Students</span>
+                </a>
+            </nav>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="flex-1">
+            <header class="bg-white shadow-sm h-16 flex items-center justify-between px-6">
+                <h2 class="text-lg font-semibold">Manage Courses</h2>
+                <button onclick="logout()" class="text-gray-600 hover:text-red-600">
+                    <i class="fas fa-sign-out-alt mr-1"></i>Logout
+                </button>
+            </header>
+            
+            <main class="p-6">
+                <!-- Messages -->
+                <div id="successMessage" class="bg-green-50 text-green-600 p-3 rounded-lg mb-4 hidden"></div>
+                <div id="errorMessage" class="bg-red-50 text-red-600 p-3 rounded-lg mb-4 hidden"></div>
+                
+                <!-- Filters and Add Button -->
+                <div class="mb-6 flex flex-wrap gap-4">
+                    <select id="programFilter" class="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">All Programs</option>
+                    </select>
+                    
+                    <select id="yearFilter" class="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">All Years</option>
+                        <option value="1">Year 1</option>
+                        <option value="2">Year 2</option>
+                        <option value="3">Year 3</option>
+                        <option value="4">Year 4</option>
+                        <option value="5">Year 5</option>
+                    </select>
+                    
+                    <button onclick="showAddCourseModal()" class="bg-blue-900 text-white px-4 py-2 rounded-lg hover:bg-blue-800 transition">
+                        <i class="fas fa-plus mr-2"></i>Add New Course
+                    </button>
+                </div>
+                
+                <!-- Courses List -->
+                <div class="bg-white rounded-lg shadow-md">
+                    <div class="p-4 border-b">
+                        <h3 class="font-semibold">All Courses</h3>
+                    </div>
+                    <div id="coursesList" class="divide-y">
+                        <!-- Courses will be loaded here -->
+                        <div class="p-4 text-center text-gray-500">
+                            <i class="fas fa-spinner fa-spin mr-2"></i>Loading courses...
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Course Modal -->
+    <div id="courseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center">
+        <div class="bg-white rounded-lg p-6 max-w-md w-full">
+            <h3 class="text-xl font-bold mb-4" id="modalTitle">Add New Course</h3>
+            
+            <form id="courseForm">
+                <input type="hidden" id="courseId">
+                
+                <div class="mb-4">
+                    <label class="block text-gray-700 font-medium mb-2">Program</label>
+                    <select id="courseProgram" required 
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">Select Program</option>
+                    </select>
+                </div>
+                
+                <div class="mb-4">
+                    <label class="block text-gray-700 font-medium mb-2">Course Code</label>
+                    <input type="text" id="courseCode" required 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                           placeholder="e.g., CS310">
+                </div>
+                
+                <div class="mb-4">
+                    <label class="block text-gray-700 font-medium mb-2">Course Name</label>
+                    <input type="text" id="courseName" required 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                           placeholder="e.g., Algorithms and Data Structures">
+                </div>
+                
+                <div class="mb-4">
+                    <label class="block text-gray-700 font-medium mb-2">Year Level</label>
+                    <select id="yearLevel" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">Select Year</option>
+                        <option value="1">Year 1</option>
+                        <option value="2">Year 2</option>
+                        <option value="3">Year 3</option>
+                        <option value="4">Year 4</option>
+                        <option value="5">Year 5</option>
+                    </select>
+                </div>
+                
+                <div class="mb-6">
+                    <label class="block text-gray-700 font-medium mb-2">Lecturer (Optional)</label>
+                    <input type="text" id="lecturer" 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                
+                <div class="flex justify-end space-x-3">
+                    <button type="button" onclick="hideModal()" 
+                            class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+                        Cancel
+                    </button>
+                    <button type="submit" 
+                            class="bg-blue-900 text-white px-4 py-2 rounded-lg hover:bg-blue-800">
+                        Save Course
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center">
+        <div class="bg-white rounded-lg p-6 max-w-md w-full">
+            <h3 class="text-xl font-bold mb-4 text-red-600">Delete Course</h3>
+            <p class="mb-6">Are you sure you want to delete this course? This will also delete all documents under this course.</p>
+            
+            <div class="flex justify-end space-x-3">
+                <button onclick="hideDeleteModal()" 
+                        class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+                    Cancel
+                </button>
+                <button onclick="confirmDelete()" 
+                        class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700">
+                    Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase Config -->
+    <script src="../js/firebase-config.js"></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/admin.js"></script>
+    
+    <script>
+        let currentCourseId = null;
+        
+        // Check admin auth
+        document.addEventListener('DOMContentLoaded', () => {
+            if (sessionStorage.getItem('userType') !== 'admin') {
+                window.location.href = 'login.html';
+                return;
+            }
+            loadPrograms();
+            loadCourses();
+            
+            // Add filter listeners
+            document.getElementById('programFilter').addEventListener('change', loadCourses);
+            document.getElementById('yearFilter').addEventListener('change', loadCourses);
+        });
+        
+        // Load programs for dropdown
+        async function loadPrograms() {
+            try {
+                const snapshot = await db.collection('programs').orderBy('programName').get();
+                
+                // Program filter
+                const filterSelect = document.getElementById('programFilter');
+                filterSelect.innerHTML = '<option value="">All Programs</option>';
+                
+                // Course form select
+                const formSelect = document.getElementById('courseProgram');
+                formSelect.innerHTML = '<option value="">Select Program</option>';
+                
+                snapshot.forEach(doc => {
+                    const program = doc.data();
+                    
+                    // Add to filter
+                    const filterOption = document.createElement('option');
+                    filterOption.value = doc.id;
+                    filterOption.textContent = program.programName;
+                    filterSelect.appendChild(filterOption);
+                    
+                    // Add to form
+                    const formOption = document.createElement('option');
+                    formOption.value = doc.id;
+                    formOption.textContent = program.programName;
+                    formSelect.appendChild(formOption);
+                });
+                
+            } catch (error) {
+                console.error('Error loading programs:', error);
+            }
+        }
+        
+        // Load courses with filters
+        async function loadCourses() {
+            try {
+                const programFilter = document.getElementById('programFilter').value;
+                const yearFilter = document.getElementById('yearFilter').value;
+
+                const snapshot = await db.collection('courses').get();
+                const coursesList = document.getElementById('coursesList');
+                
+                if (snapshot.empty) {
+                    coursesList.innerHTML = '<div class="p-4 text-center text-gray-500">No courses found.</div>';
+                    return;
+                }
+
+                const filtered = snapshot.docs
+                    .map(doc => ({ id: doc.id, ...doc.data() }))
+                    .filter(course => {
+                        if (programFilter && course.programId !== programFilter) return false;
+                        if (yearFilter && String(course.yearLevel) !== String(yearFilter)) return false;
+                        return true;
+                    })
+                    .sort((a, b) => (a.courseCode || '').localeCompare(b.courseCode || ''));
+
+                if (filtered.length === 0) {
+                    coursesList.innerHTML = '<div class="p-4 text-center text-gray-500">No courses found.</div>';
+                    return;
+                }
+                
+                let html = '';
+                for (const course of filtered) {
+                    
+                    // Get program name
+                    let programName = 'Unknown';
+                    try {
+                        const programDoc = await db.collection('programs').doc(course.programId).get();
+                        if (programDoc.exists) {
+                            programName = programDoc.data().programName;
+                        }
+                    } catch (error) {
+                        console.error('Error loading program:', error);
+                    }
+                    
+                    html += `
+                        <div class="p-4 flex justify-between items-center">
+                            <div>
+                                <h4 class="font-semibold">${course.courseCode} - ${course.courseName}</h4>
+                                <p class="text-sm text-gray-600">
+                                    ${programName} • Year ${course.yearLevel}
+                                    ${course.lecturer ? ` • Lecturer: ${course.lecturer}` : ''}
+                                </p>
+                            </div>
+                            <div class="space-x-2">
+                                <button onclick="editCourse('${course.id}')" class="text-blue-600 hover:text-blue-800">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button onclick="deleteCourse('${course.id}')" class="text-red-600 hover:text-red-800">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                coursesList.innerHTML = html;
+                
+            } catch (error) {
+                console.error('Error loading courses:', error);
+                showError('Failed to load courses');
+            }
+        }
+        
+        // Show add course modal
+        function showAddCourseModal() {
+            document.getElementById('modalTitle').textContent = 'Add New Course';
+            document.getElementById('courseForm').reset();
+            document.getElementById('courseId').value = '';
+            document.getElementById('courseModal').style.display = 'flex';
+        }
+        
+        // Edit course
+        async function editCourse(courseId) {
+            try {
+                const doc = await db.collection('courses').doc(courseId).get();
+                const course = doc.data();
+                
+                document.getElementById('modalTitle').textContent = 'Edit Course';
+                document.getElementById('courseId').value = courseId;
+                document.getElementById('courseProgram').value = course.programId;
+                document.getElementById('courseCode').value = course.courseCode;
+                document.getElementById('courseName').value = course.courseName;
+                document.getElementById('yearLevel').value = course.yearLevel;
+                document.getElementById('lecturer').value = course.lecturer || '';
+                
+                document.getElementById('courseModal').style.display = 'flex';
+                
+            } catch (error) {
+                console.error('Error loading course:', error);
+                showError('Failed to load course details');
+            }
+        }
+        
+        // Handle form submit
+        document.getElementById('courseForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const courseId = document.getElementById('courseId').value;
+            const courseData = {
+                programId: document.getElementById('courseProgram').value,
+                courseCode: document.getElementById('courseCode').value.toUpperCase(),
+                courseName: document.getElementById('courseName').value,
+                yearLevel: parseInt(document.getElementById('yearLevel').value),
+                lecturer: document.getElementById('lecturer').value || ''
+            };
+            
+            try {
+                if (courseId) {
+                    // Update existing
+                    await db.collection('courses').doc(courseId).update(courseData);
+                    showSuccess('Course updated successfully!');
+                } else {
+                    // Create new
+                    await db.collection('courses').add(courseData);
+                    showSuccess('Course created successfully!');
+                }
+                
+                hideModal();
+                loadCourses();
+                
+            } catch (error) {
+                console.error('Error saving course:', error);
+                showError('Failed to save course');
+            }
+        });
+        
+        // Delete course
+        function deleteCourse(courseId) {
+            currentCourseId = courseId;
+            document.getElementById('deleteModal').style.display = 'flex';
+        }
+        
+        async function confirmDelete() {
+            if (!currentCourseId) return;
+            
+            try {
+                // Check if course has documents
+                const docsSnapshot = await db.collection('documents')
+                    .where('courseId', '==', currentCourseId)
+                    .limit(1)
+                    .get();
+                
+                if (!docsSnapshot.empty) {
+                    showError('Cannot delete course with existing documents. Delete the documents first.');
+                    hideDeleteModal();
+                    return;
+                }
+                
+                await db.collection('courses').doc(currentCourseId).delete();
+                showSuccess('Course deleted successfully!');
+                loadCourses();
+                hideDeleteModal();
+                
+            } catch (error) {
+                console.error('Error deleting course:', error);
+                showError('Failed to delete course');
+            }
+        }
+        
+        // Modal controls
+        function hideModal() {
+            document.getElementById('courseModal').style.display = 'none';
+        }
+        
+        function hideDeleteModal() {
+            document.getElementById('deleteModal').style.display = 'none';
+            currentCourseId = null;
+        }
+        
+        // Close modals when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('courseModal');
+            const deleteModal = document.getElementById('deleteModal');
+            if (event.target === modal) hideModal();
+            if (event.target === deleteModal) hideDeleteModal();
+        }
+        
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.classList.remove('hidden');
+            setTimeout(() => errorDiv.classList.add('hidden'), 5000);
+        }
+        
+        function showSuccess(message) {
+            const successDiv = document.getElementById('successMessage');
+            successDiv.textContent = message;
+            successDiv.classList.remove('hidden');
+            setTimeout(() => successDiv.classList.add('hidden'), 5000);
+        }
+    </script>
+<script id="page-loader-hide">
+(function () {
+  function hideLoader() {
+    var loader = document.getElementById('pageLoader');
+    if (!loader) return;
+    loader.style.opacity = '0';
+    setTimeout(function () {
+      if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
+    }, 220);
+  }
+
+  window.addEventListener('load', hideLoader);
+  document.addEventListener('DOMContentLoaded', hideLoader);
+})();
+</script>
+</body>
+</html>
+
+
+
